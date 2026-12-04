@@ -12,16 +12,15 @@ namespace Memory_Game
 {
     public partial class Form1 : Form
     {
+
         struct GameInfo
         {
             public int NumberOfPaires;
             public int MachesPaires;
             public Color OriginalColor;
-            public MyPicutreBox Click1;
-            public MyPicutreBox Click2;
+            public MyPicutreBox FirstPictureBox;
+            public MyPicutreBox SecendPictureBox;
             public int Count;
-
-
         }
 
         Image QustionImage = Properties.Resources.Q;
@@ -30,11 +29,19 @@ namespace Memory_Game
         MyPicutreBox pic;
         Panel pnlImagesContainer;
         List<Image> GameImages;
-        Timer timer1;
-        Timer timer2;
-        Button btnRestart;
+        Timer SwichImagesTimer;
+        Timer StartGameTimer;
+        Timer GameTimeTimer;
+        Timer HinitsTimer;
+        CircleButton btnRestart;
+        CircleButton btnHints;
+        Label lblTitel;
+        Random random = new Random();
 
 
+        int Seconds = 0;
+        int Minutes = 0;
+        Label lblTimer;
 
         public Form1()
         {
@@ -43,6 +50,9 @@ namespace Memory_Game
 
         private void Form1_Load(object sender, EventArgs e)
         {
+            this.Text = "Memory Game 🤔";
+            this.BackColor = Color.FromArgb(248, 250, 252);
+          
             InitializeGameControls();
 
             StartGame();
@@ -58,30 +68,111 @@ namespace Memory_Game
             {
                 Width = 900,
                 Height = 800,
-                Location = new Point(250, 100),
-                BorderStyle = BorderStyle.FixedSingle
+                Location = new Point(250, 200),
+                BorderStyle = BorderStyle.None,
+                BackColor = Color.FromArgb(224, 242, 254)
+
+
             };
             Controls.Add(pnlImagesContainer);
 
+            // Title lable
+
+            lblTitel = new Label();
+            lblTitel.Text = "Memory Game";
+            lblTitel.Font = new Font("Segoe UI", 20, FontStyle.Bold);
+            lblTitel.Size = new Size(600, 100);
+            lblTitel.Location = new Point((this.ClientSize.Width - lblTitel.Width) / 2, 26);
+            lblTitel.TextAlign = ContentAlignment.MiddleCenter;
+            lblTitel.ForeColor = Color.FromArgb(30, 41, 59);
+            lblTitel.BackColor = Color.Transparent;
+            Controls.Add(lblTitel);
+
             //timer2
-            timer1 =new Timer();
-            timer1.Interval = 600;
-            timer1.Tick += Timer_Tick;
+            SwichImagesTimer = new Timer();
+            SwichImagesTimer.Interval = 200;
+
+            SwichImagesTimer.Tick += (s, e) =>
+            {
+                CheckMaches();
+                SwichImagesTimer.Stop();
+            };
 
             //timer1
-            timer2=new Timer();
-            timer2.Interval = 3000;
-            timer2.Tick += Timer2_Tick;
+            StartGameTimer = new Timer();
+            StartGameTimer.Interval = 1500;
+            StartGameTimer.Tick += Timer2_Tick;
+
+
+            //timer3
+
+            GameTimeTimer = new Timer();
+            GameTimeTimer.Interval = 1000;
+
+            //timer3 event
+            GameTimeTimer.Tick += (s, e) =>
+             {
+                 Seconds++;
+                 if (Seconds >= 60)
+                 {
+                     Minutes++;
+                     Seconds = 0;
+                 }
+                 lblTimer.Text = $"Time: {Minutes} : {Seconds}s";
+             };
+
+
+            //Hinits timer
+            HinitsTimer = new Timer();
+            HinitsTimer.Interval = 1000;
+            HinitsTimer.Tick += HinitsTimer_Tick; ;
+
+
+            //lblTimer
+            lblTimer = new Label()
+            {
+                Text = $"Time: {Minutes} : {Seconds}s",
+
+                Font = new Font("Segoe UI", 14, FontStyle.Bold),
+                AutoSize = true,
+                BackColor = Color.Transparent,
+                ForeColor = Color.FromArgb(234, 88, 12)
+            };
+
+            Controls.Add(lblTimer);
+
+            int x = pnlImagesContainer.Right - lblTimer.Width;
+            int y = pnlImagesContainer.Top - lblTimer.Height;
+
+            lblTimer.Location = new Point(x, y);
 
             //restart button
-            btnRestart=new Button();
+            btnRestart = new CircleButton();
             btnRestart.Text = "Restart";
-            btnRestart.Size = new Size(150, 80);
+            btnRestart.Size = new Size(250, 150);
             btnRestart.TabIndex = 0;
-            btnRestart.Location = new Point(30, pnlImagesContainer.Bottom + 30);
-            btnRestart.Click += BtnRestart_Click;
+            btnRestart.ForeColor = Color.White;
+            btnRestart.BackColor = Color.FromArgb(52, 152, 219);
+            btnRestart.Location = new Point(400, pnlImagesContainer.Bottom + 30);
+            btnRestart.Click += (s, e) =>
+            {
+                StartGame();
+            };
             Controls.Add(btnRestart);
-          
+
+            btnHints = new CircleButton();
+
+            //hints button
+            btnHints.Text = "Hints";
+            btnHints.Size = new Size(250, 150);
+            btnHints.TabIndex = 1;
+            btnHints.ForeColor = Color.White;
+            btnHints.BackColor = Color.FromArgb(245, 158, 11);
+            btnHints.Location = new Point(btnRestart.Right + 100, pnlImagesContainer.Bottom + 30);
+            btnHints.Click += BtnHints_Click;
+
+            Controls.Add(btnHints);
+
             InitializeImageBoxes(4);
         }
 
@@ -105,10 +196,12 @@ namespace Memory_Game
 
 
                     };
+
                     pic.MouseMove += MouseMove;
                     pic.MouseLeave += MouseLeave;
                     pic.Click += OnClick;
                     pnlImagesContainer.Controls.Add(pic);
+
                     left = pic.Right + space;
                 }
 
@@ -117,57 +210,86 @@ namespace Memory_Game
 
 
             }
+        
         }
 
-        private void BtnRestart_Click(object sender, EventArgs e)
+        void StartGame()
         {
-            StartGame();
+            Seconds = 0;
+            Minutes = 0;
+
+            gameInfo.MachesPaires = 0;
+            gameInfo.NumberOfPaires = 8;
+            gameInfo.Count = gameInfo.NumberOfPaires * gameInfo.NumberOfPaires;
+
+            gameInfo.FirstPictureBox = null;
+            gameInfo.SecendPictureBox = null;
+
+
+            btnHints.Visible = true;
+
+            List<Image> GameImages = new List<Image>();
+
+            GameImages.AddRange(AllImages);
+            GameImages.AddRange(AllImages);
+
+            for (int i = 0; i < GameImages.Count-1; i++)
+            {
+                int index1 = (random.Next(0, GameImages.Count));
+
+                Image temp=GameImages[i];
+                GameImages[i]=GameImages[index1];
+                GameImages[index1] = temp;
+            }
+
+
+            int j = 0;
+            foreach(MyPicutreBox pic in pnlImagesContainer.Controls)
+            {
+                pic.BackgroundImage=GameImages[j];
+                pic.Tag=GameImages[j];
+                pic.Enabled = true;
+                j++;
+            }
+            StartGameTimer.Start();
+        }
+
+        private void HinitsTimer_Tick(object sender, EventArgs e)
+        {
+            btnHints.Visible = false;
+
+
+            foreach (MyPicutreBox p in pnlImagesContainer.Controls)
+            {
+                if (p.Enabled)
+                {
+                    p.BackgroundImage = QustionImage;
+                }
+            }
+            HinitsTimer.Stop();
+        }
+
+        private void BtnHints_Click(object sender, EventArgs e)
+        {
+            foreach (MyPicutreBox p in pnlImagesContainer.Controls.OfType<MyPicutreBox>())
+            {
+                if (p.Enabled)
+                {
+                    p.BackgroundImage = (Image)p.Tag;
+                }
+            }
+
+            HinitsTimer.Start();
+
         }
 
         private void Timer2_Tick(object sender, EventArgs e)
         {
-            foreach(MyPicutreBox p in pnlImagesContainer.Controls)
+            foreach (MyPicutreBox p in pnlImagesContainer.Controls)
             {
                 p.BackgroundImage = QustionImage;
             }
-            timer2.Stop();
-        }
-
-        private void Timer_Tick(object sender, EventArgs e)
-        {
-            CheckMaches();
-            timer1.Stop();
-        }
-
-       
-
-
-        void CheckMaches()
-        {
-            if (gameInfo.Click1.Tag == gameInfo.Click2.Tag)
-            {
-                gameInfo.MachesPaires++;
-
-                if (gameInfo.MachesPaires == gameInfo.NumberOfPaires)
-                {
-                    EndGame();
-                    return;
-                }
-                else
-                {
-                    gameInfo.Click1 = null;
-                    gameInfo.Click2 = null;
-                }
-            }
-
-            else
-            {
-                gameInfo.Click1.BackgroundImage = QustionImage;
-                gameInfo.Click2.BackgroundImage = QustionImage;
-
-                gameInfo.Click1 = null;
-                gameInfo.Click2 = null;
-            }
+            StartGameTimer.Stop();
         }
 
 
@@ -183,44 +305,64 @@ namespace Memory_Game
             Properties.Resources.cheese,
             Properties.Resources.strawberry
         };
-        void StartGame()
-        {
-            gameInfo.MachesPaires = 0;
-            gameInfo.NumberOfPaires = 8;
-            gameInfo.Count = gameInfo.NumberOfPaires * gameInfo.NumberOfPaires;
-
-            gameInfo.Click1 = null;
-            gameInfo.Click2 = null;
-
-            List<Image> GameImages = new List<Image>();
-
-            GameImages.AddRange(AllImages);
-            GameImages.AddRange(AllImages);
-
-            Random r=new Random();
-            int index;
-
-           foreach(MyPicutreBox pic in pnlImagesContainer.Controls.OfType<MyPicutreBox>())
-            {
-                index = r.Next(0, GameImages.Count);
-
-                pic.Tag = GameImages[index];
-                pic.BackgroundImage = GameImages[index];
-                GameImages.RemoveAt(index);
-
-            }
-
-           timer2.Start();
 
 
-        }
         void EndGame()
         {
-            MessageBox.Show("End Game");
+            GameTimeTimer.Stop();
+            MessageBox.Show("👏👏 Amazing, You have a strong Memory💪💪");
+
+            DialogResult result = MessageBox.Show("Do you want to play another roune?", "Confirm", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+
+            if (result == DialogResult.Yes)
+            {
+                StartGame();
+            }
         }
 
+        void CheckMaches()
+        {
+            if (gameInfo.FirstPictureBox.Tag == gameInfo.SecendPictureBox.Tag)
+            {
+                gameInfo.MachesPaires++;
+                gameInfo.FirstPictureBox.Enabled = false;
+                gameInfo.SecendPictureBox.Enabled = false;
+
+                if (gameInfo.MachesPaires == gameInfo.NumberOfPaires)
+                {
+                    EndGame();
+                    return;
+                }
+                else
+                {
+                    gameInfo.FirstPictureBox = null;
+                    gameInfo.SecendPictureBox = null;
+                }
+            }
+
+            else
+            {
+                gameInfo.FirstPictureBox.BackgroundImage = QustionImage;
+                gameInfo.SecendPictureBox.BackgroundImage = QustionImage;
+
+                gameInfo.FirstPictureBox = null;
+                gameInfo.SecendPictureBox = null;
+            }
+        }
         private void OnClick(object sender, EventArgs e)
         {
+            if (StartGameTimer.Enabled || HinitsTimer.Enabled)
+                return;
+
+
+            if (!GameTimeTimer.Enabled)
+            {
+                GameTimeTimer.Start();
+            }
+
+            if (gameInfo.FirstPictureBox != null && gameInfo.SecendPictureBox != null)
+                return;
+
             MyPicutreBox picCliked = (MyPicutreBox)sender;
 
             if (picCliked.BackgroundImage != QustionImage)
@@ -230,16 +372,16 @@ namespace Memory_Game
 
             picCliked.BackgroundImage = (Image)picCliked.Tag;
 
-            if (gameInfo.Click1 == null)
+            if (gameInfo.FirstPictureBox == null)
             {
-                gameInfo.Click1 = picCliked;
+                gameInfo.FirstPictureBox = picCliked;
 
             }
 
-            else if (gameInfo.Click2 == null)
+            else if (gameInfo.SecendPictureBox == null)
             {
-                gameInfo.Click2 = picCliked;
-                timer1.Start();
+                gameInfo.SecendPictureBox = picCliked;
+                SwichImagesTimer.Start();
             }
 
 
@@ -255,7 +397,7 @@ namespace Memory_Game
         {
             MyPicutreBox pic = (MyPicutreBox)sender;
 
-            pic.BackColor = Color.Yellow;
+            pic.BackColor = Color.FromArgb(186, 230, 253);
         }
     }
 }

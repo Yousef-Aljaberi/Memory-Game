@@ -11,6 +11,10 @@ namespace Memory_Game
 {
     internal class MyPicutreBox : PictureBox
     {
+       public MyPicutreBox()
+        {
+            BorderStyle = BorderStyle.None;
+        }
 
         protected override void OnPaint(PaintEventArgs pevent)
         {
